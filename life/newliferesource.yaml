@@ -72,7 +72,7 @@ spec:
           - name: ENABLE_WHITELIST
             value: "false"
           - name: JVM_OPTS
-            value: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=5005 -DPaper.IgnoreJavaVersion=true -XX:+UseCompactObjectHeaders"
+            value: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=5005 -XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics -DPaper.IgnoreJavaVersion=true -XX:+UseCompactObjectHeaders"
           - name: ENV_VARIABLE_PREFIX
             value: "CFG_"
           - name: CFG_POD_NAME
