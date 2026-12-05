@@ -104,6 +104,41 @@ spec:
           mountPath: /data
         - name: raid-storage
           mountPath: /raid
+      - name: sync-lifepve-data
+        image: instrumentisto/rsync-ssh:alpine3.23-r3
+        imagePullPolicy: IfNotPresent
+        command:
+        - sh
+        - -c
+        - |
+          set -eu
+
+          # 同期元が見つからない場合は、Minecraft を起動せずに再試行する。
+          test -d /base/worlds
+          if [ ! -f /base/plugins/Essentials/warps.yml ] && [ ! -d /base/plugins/Essentials/warps ]; then
+            echo "No Essentials warp data found under /base/plugins/Essentials" >&2
+            exit 1
+          fi
+
+          mkdir -p /data/worlds /raid/plugins/Essentials
+          # lifepve 側で削除したファイルと古い Minecraft のロックもコピー先から除く。
+          rsync -a --delete --delete-excluded --exclude=session.lock /base/worlds/ /data/worlds/
+
+          if [ -f /base/plugins/Essentials/warps.yml ]; then
+            cp -p /base/plugins/Essentials/warps.yml /raid/plugins/Essentials/warps.yml
+          else
+            # 現行の Essentials はワープごとに warps/ 内に YAML を保存する。
+            mkdir -p /raid/plugins/Essentials/warps
+            cp -a /base/plugins/Essentials/warps/. /raid/plugins/Essentials/warps/
+          fi
+        volumeMounts:
+        - name: server-data
+          mountPath: /base
+          readOnly: true
+        - name: pve1-data
+          mountPath: /data
+        - name: raid-storage
+          mountPath: /raid
       containers:
       - name: server-lifepve1
         # Dockerイメージの指定
