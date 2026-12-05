@@ -105,7 +105,7 @@ spec:
         - name: raid-storage
           mountPath: /raid
       - name: sync-lifepve-data
-        image: itzg/minecraft-server:java25
+        image: instrumentisto/rsync-ssh:alpine3.23-r3
         imagePullPolicy: IfNotPresent
         command:
         - sh
