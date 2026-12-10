@@ -19,7 +19,7 @@ spec:
         kuvel.azisaba.net/disable-load-balancer: "true"
         kuvel.azisaba.net/disable-name-suffix: "true"
     spec:
-      nodeName: saba12
+      nodeName: saba10
       containers:
       - name: server-lifeevent
         # Dockerイメージの指定
@@ -36,9 +36,9 @@ spec:
         imagePullPolicy: Always
         resources:
           requests:
-            memory: "5Gi"
+            memory: "30Gi"
           limits:
-            memory: "8Gi"
+            memory: "40Gi"
         ports:
           - containerPort: 25565
         env:
@@ -92,7 +92,7 @@ spec:
             value: 1.21.11
           # 初期・最大メモリ
           - name: MEMORY
-            value: 5G
+            value: 30G
           # ホワイトリスト
           - name: ENABLE_WHITELIST
             value: "false"
@@ -139,33 +139,17 @@ spec:
         - name: server-data
           mountPath: /data
           readOnly: false
-        - name: itemfixer-data
-          mountPath: /data/plugins/ItemFixer
-          readOnly: true
-        - name: raid-storage
-          mountPath: /data/plugins/TAB
-          subPath: plugins/TAB
         - name: tab-config
           mountPath: /plugins/TAB/config.yml
           subPath: config.yml
-        - name: raid-storage
-          mountPath: /mnt/raid/srv/lifeevent
       volumes:
       - name: server-data
         hostPath:
           path: /srv/lifeevent
           type: Directory
-      - name: itemfixer-data
-        hostPath:
-          path: /srv/life/plugins/ItemFixer
-          type: Directory
       - name: tab-config
         configMap:
           name: common-life-server-tab-config-with-pvelevel
-      - name: raid-storage
-        hostPath:
-          path: /mnt/raid/srv/lifeevent
-          type: Directory
       priorityClassName: minecraft-other-server
       terminationGracePeriodSeconds: 60 # 1分
 ---
