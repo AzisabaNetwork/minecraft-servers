@@ -171,8 +171,6 @@ spec:
           # サーバーの種類
           - name: TYPE
             value: PAPER
-          - name: PAPER_BUILD
-            value: "132"
           # 最適化されたJVMフラグを使用する
           - name: USE_AIKAR_FLAGS
             value: "true"
