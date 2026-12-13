@@ -122,7 +122,7 @@ spec:
 
           mkdir -p /data/worlds /raid/plugins/Essentials
           # lifepve 側で削除したファイルと古い Minecraft のロックもコピー先から除く。
-          rsync -a --delete --delete-excluded --exclude=session.lock /base/worlds/ /data/worlds/
+          rsync -av --delete --delete-excluded --exclude=session.lock /base/worlds/ /data/worlds/
 
           if [ -f /base/plugins/Essentials/warps.yml ]; then
             cp -p /base/plugins/Essentials/warps.yml /raid/plugins/Essentials/warps.yml
