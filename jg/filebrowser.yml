@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filebrowser-jg
+  namespace: minecraft
+spec:
+  selector:
+    matchLabels:
+      app: filebrowser-jg
+  replicas: 1
+  revisionHistoryLimit: 2
+  template:
+    metadata:
+      labels:
+        app: filebrowser-jg
+    spec:
+      nodeName: saba17
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: filebrowser-jg
+          image: filebrowser/filebrowser
+          volumeMounts:
+            - mountPath: /database
+              name: filebrowser-database
+            - mountPath: /config
+              name: filebrowser-config
+            - mountPath: /srv/jg
+              name: jg-data
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "100Mi"
+            limits:
+              cpu: "100m"
+              memory: "500Mi"
+          ports:
+            - containerPort: 8080
+      volumes:
+        - name: filebrowser-database
+          hostPath:
+            path: /srv/filebrowser-jg
+            type: Directory
+        - name: filebrowser-config
+          configMap:
+            name: filebrowser-jg-config
+            items:
+              - key: settings.json
+                path: settings.json
+        - name: jg-data
+          hostPath:
+            path: /srv/jg
+            type: Directory
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebrowser-jg-config
+data:
+  settings.json: |
+    {
+      "port": 8080,
+      "baseURL": "",
+      "address": "",
+      "log": "stdout",
+      "database": "/database/filebrowser.db",
+      "root": "/srv"
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: filebrowser-jg-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: filebrowser-jg
+  ports:
+    - port: 80
+      targetPort: 8080
