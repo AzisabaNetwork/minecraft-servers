@@ -18,7 +18,7 @@ spec:
         kuvel.azisaba.net/preferred-server-name: jg
     spec:
       # サーバーを動かしたい物理サーバーを指定する
-      nodeName: saba8
+      nodeName: saba17
       containers:
         - name: server-jg
           # Dockerイメージの指定
@@ -30,13 +30,13 @@ spec:
           # 1.17.x ... 16-17 (16はサポート終了)
           # 1.18.x～1.20.4 ... 17 (一部は21まで可能)
           # 1.20.5以降 ... 21
-          image: itzg/minecraft-server:java17
+          image: ghcr.io/azisabanetwork/chiyomixin:26.3
           workingDir: /data
           imagePullPolicy: Always
           resources:
             requests:
               cpu: "1000m"
-              memory: "4Gi"
+              memory: "8Gi"
             limits:
               cpu: "10000m"
               memory: "12Gi" # (MAX_)MEMORY + 4Gぐらいにするのがいいらしい
@@ -51,25 +51,35 @@ spec:
               value: "true"
             # サーバーの種類
             - name: TYPE
-              value: PAPER
+              value: CUSTOM
             # 最適化されたJVMフラグを使用する
             - name: USE_AIKAR_FLAGS
               value: "true"
             # UID
             - name: UID
-              value: "0"
+              value: "1000"
             # GID
             - name: GID
-              value: "1010"
+              value: "1000"
             # Minecraftバージョン
             - name: VERSION
-              value: 1.17.1
+              value: "26.3"
             # 初期・最大メモリ
             - name: MEMORY
-              value: 6G
+              value: 8G
             # JVM -Dオプション
             - name: JVM_DD_OPTS
               value: "Paper.IgnoreJavaVersion:true"
+            - name: JVM_OPTS
+              value: "--enable-native-access=ALL-UNNAMED -XX:+UseCompactObjectHeaders"
+            - name: ONLINE_MODE
+              value: "false"
+            - name: ALLOW_FLIGHT
+              value: "true"
+            - name: SPAWN_PROTECTION
+              value: "0"
+            - name: MAX_PLAYERS
+              value: "1000"
             # yml内のCFG_なんとかを置き換えるためのもの
             - name: ENV_VARIABLE_PREFIX
               value: "CFG_"
