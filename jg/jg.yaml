@@ -19,6 +19,13 @@ spec:
     spec:
       # サーバーを動かしたい物理サーバーを指定する
       nodeName: saba17
+      initContainers:
+        - name: junkgames-plugins
+          image: ghcr.io/azisabanetwork/junkgames:26.3
+          imagePullPolicy: Always
+          volumeMounts:
+            - name: plugins
+              mountPath: /out
       containers:
         - name: server-jg
           # Dockerイメージの指定
@@ -80,6 +87,10 @@ spec:
               value: "0"
             - name: MAX_PLAYERS
               value: "1000"
+            - name: REMOVE_OLD_MODS
+              value: "true"
+            - name: REMOVE_OLD_MODS_INCLUDE
+              value: "JunkGames*.jar,JunkArcade-*.jar,JunkSurvival-*.jar,Parkour-*.jar,RandomSound-*.jar"
             # yml内のCFG_なんとかを置き換えるためのもの
             - name: ENV_VARIABLE_PREFIX
               value: "CFG_"
@@ -116,6 +127,8 @@ spec:
           volumeMounts:
             - name: server-data
               mountPath: /data
+            - name: plugins
+              mountPath: /plugins
             - name: tab-config
               mountPath: /plugins/TAB/config.yml
               subPath: config.yml
@@ -124,6 +137,8 @@ spec:
           hostPath:
             path: /srv/jg
             type: Directory
+        - name: plugins
+          emptyDir: {}
         - name: tab-config
           configMap:
             name: common-life-server-tab-config
