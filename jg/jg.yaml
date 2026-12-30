@@ -49,7 +49,10 @@ spec:
               memory: "12Gi" # (MAX_)MEMORY + 4Gぐらいにするのがいいらしい
           ports:
             - containerPort: 25565
+            - containerPort: 8085
           env:
+            - name: JUNKPACK_PUBLIC_URL
+              value: "https://jg-resourcepack.azisaba.dev/"
             # タイムゾーン
             - name: TZ
               value: "Asia/Tokyo"
@@ -157,3 +160,16 @@ spec:
   ports:
     - port: 25565
       targetPort: 25565
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: server-jg-pack-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: server-jg
+    stage: production
+  ports:
+    - port: 8085
+      targetPort: 8085
