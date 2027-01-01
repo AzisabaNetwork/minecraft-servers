@@ -1,28 +1,28 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: server-nagi
+  name: server-dive
 spec:
   selector:
     matchLabels:
-      app: server-nagi
+      app: server-dive
   strategy:
     type: Recreate
   revisionHistoryLimit: 2
   template:
     metadata:
       labels:
-        app: server-nagi
+        app: server-dive
         stage: production
         kuvel.azisaba.net/enable-server-discovery: "true"
-        kuvel.azisaba.net/preferred-server-name: nagi
+        kuvel.azisaba.net/preferred-server-name: dive
         kuvel.azisaba.net/disable-load-balancer: "true"
         kuvel.azisaba.net/disable-name-suffix: "true"
     spec:
       # サーバーを動かしたい物理サーバーを指定する
       nodeName: saba17
       containers:
-        - name: server-nagi
+        - name: server-dive
           image: ghcr.io/azisabanetwork/chiyomixin:26.3
           workingDir: /data
           imagePullPolicy: Always
@@ -74,7 +74,7 @@ spec:
             - name: MAX_PLAYERS
               value: "1000"
             - name: MOTD
-              value: "nagi"
+              value: "dive"
             # yml内のCFG_なんとかを置き換えるためのもの
             - name: ENV_VARIABLE_PREFIX
               value: "CFG_"
@@ -116,10 +116,10 @@ spec:
               subPath: config.yml
       volumes:
         # saba17のローカルディスクに保存する (filebrowserと共有)
-        # 事前にsaba17で mkdir -p /srv/nagi /srv/filebrowser-nagi && chown 1000:1000 /srv/nagi /srv/filebrowser-nagi
+        # 事前にsaba17で mkdir -p /srv/dive /srv/filebrowser-dive && chown 1000:1000 /srv/dive /srv/filebrowser-dive
         - name: server-data
           hostPath:
-            path: /srv/nagi
+            path: /srv/dive
             type: Directory
         - name: tab-config
           configMap:
@@ -130,11 +130,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: server-nagi-svc
+  name: server-dive-svc
 spec:
   type: ClusterIP
   selector:
-    app: server-nagi
+    app: server-dive
     stage: production
   ports:
     - port: 25565

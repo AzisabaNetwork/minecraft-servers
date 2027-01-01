@@ -1,33 +1,33 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: filebrowser-nagi
+  name: filebrowser-dive
   namespace: minecraft
 spec:
   selector:
     matchLabels:
-      app: filebrowser-nagi
+      app: filebrowser-dive
   replicas: 1
   revisionHistoryLimit: 2
   template:
     metadata:
       labels:
-        app: filebrowser-nagi
+        app: filebrowser-dive
     spec:
       nodeName: saba17
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
       containers:
-        - name: filebrowser-nagi
+        - name: filebrowser-dive
           image: filebrowser/filebrowser
           volumeMounts:
             - mountPath: /database
               name: filebrowser-database
             - mountPath: /config
               name: filebrowser-config
-            - mountPath: /srv/nagi
-              name: nagi-data
+            - mountPath: /srv/dive
+              name: dive-data
           resources:
             requests:
               cpu: "50m"
@@ -40,23 +40,23 @@ spec:
       volumes:
         - name: filebrowser-database
           hostPath:
-            path: /srv/filebrowser-nagi
+            path: /srv/filebrowser-dive
             type: Directory
         - name: filebrowser-config
           configMap:
-            name: filebrowser-nagi-config
+            name: filebrowser-dive-config
             items:
               - key: settings.json
                 path: settings.json
-        - name: nagi-data
+        - name: dive-data
           hostPath:
-            path: /srv/nagi
+            path: /srv/dive
             type: Directory
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: filebrowser-nagi-config
+  name: filebrowser-dive-config
 data:
   settings.json: |
     {
@@ -71,11 +71,11 @@ data:
 apiVersion: v1
 kind: Service
 metadata:
-  name: filebrowser-nagi-svc
+  name: filebrowser-dive-svc
 spec:
   type: ClusterIP
   selector:
-    app: filebrowser-nagi
+    app: filebrowser-dive
   ports:
     - port: 80
       targetPort: 8080
