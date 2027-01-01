@@ -93,7 +93,7 @@ spec:
             - name: REMOVE_OLD_MODS
               value: "true"
             - name: REMOVE_OLD_MODS_INCLUDE
-              value: "JunkGames*.jar,JunkArcade-*.jar,JunkSurvival-*.jar,Parkour-*.jar,RandomSound-*.jar"
+              value: "JunkGames*.jar,JunkArcade-*.jar,JunkPack-*.jar,JunkSurvival-*.jar,Parkour-*.jar,RandomSound-*.jar"
             # yml内のCFG_なんとかを置き換えるためのもの
             - name: ENV_VARIABLE_PREFIX
               value: "CFG_"
