@@ -1,0 +1,221 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lifepve-sync
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: lifepve-sync
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["server-lifepve", "server-lifepve1", "server-lifepve2"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    resourceNames: ["server-lifepve", "server-lifepve1", "server-lifepve2"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: lifepve-sync
+subjects:
+  - kind: ServiceAccount
+    name: lifepve-sync
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: lifepve-sync
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lifepve-sync
+data:
+  sync.sh: |
+    #!/bin/sh
+    set -eu
+
+    servers="server-lifepve server-lifepve1 server-lifepve2"
+    selector='app in (server-lifepve,server-lifepve1,server-lifepve2)'
+    root=/sync
+    # Also serialize Jobs made manually from this CronJob.
+    exec 9>"$root/pve1/.lifepve-sync.lock"
+    flock -n 9
+
+    stopped=
+    committed=no
+
+    restore_and_start() {
+      status=$?
+      trap - EXIT
+      trap '' HUP INT TERM
+      set +e
+      for replica in pve1 pve2; do
+        target="$root/$replica"
+        if [ "$committed" = no ]; then
+          for path in worlds server.properties; do
+            backup="$target/.lifepve-sync-old/$path"
+            if [ -e "$backup" ]; then
+              if ! rm -rf -- "$target/$path" || ! mv -T -- "$backup" "$target/$path"; then
+                echo "Rollback failed for $target/$path. Leaving servers stopped." >&2
+                exit 1
+              fi
+            fi
+          done
+        fi
+        rm -rf -- "$target/.lifepve-sync-new" "$target/.lifepve-sync-old" || status=1
+      done
+      for server in $stopped; do
+        kubectl scale "deploy/$server" --current-replicas=0 --replicas=1 || status=1
+      done
+      if [ "$status" -eq 0 ]; then
+        for server in $stopped; do
+          # Poll using get so deployment permissions remain scoped by name.
+          for attempt in $(seq 1 120); do
+            current=$(kubectl get "deploy/$server" -o jsonpath='{.metadata.generation}:{.status.observedGeneration}:{.status.updatedReplicas}:{.status.availableReplicas}') || { status=1; break; }
+            generation=${current%%:*}
+            if [ "$current" = "$generation:$generation:1:1" ]; then
+              break
+            fi
+            if [ "$attempt" -eq 120 ]; then
+              echo "Timed out waiting for $server to become available" >&2
+              status=1
+              break
+            fi
+            sleep 5
+          done
+        done
+      fi
+      exit "$status"
+    }
+
+    test -d "$root/source/worlds"
+    test -s "$root/properties"
+    for replica in pve1 pve2; do
+      target="$root/$replica"
+      test -d "$target/worlds"
+      test -f "$target/server.properties"
+      for state in new old; do
+        if [ -e "$target/.lifepve-sync-$state" ]; then
+          echo "Previous Job left staging data under $target. Inspect it before retrying." >&2
+          exit 1
+        fi
+      done
+    done
+    for server in $servers; do
+      test "$(kubectl get "deploy/$server" -o jsonpath='{.spec.replicas}')" = 1
+    done
+
+    for server in $servers; do
+      kubectl exec "deploy/$server" -- rcon-cli broadcast "05:01ごろにワールド同期のため再起動します。" ||
+        echo "Could not announce restart on $server" >&2
+    done
+    sleep "${ANNOUNCEMENT_DELAY_SECONDS:-1260}"
+
+    trap restore_and_start EXIT
+    trap 'exit 1' HUP INT TERM
+    for server in $servers; do
+      kubectl scale "deploy/$server" --current-replicas=1 --replicas=0
+      stopped="$stopped $server"
+    done
+    for attempt in $(seq 1 120); do
+      pods=$(kubectl get pods -l "$selector" -o name)
+      [ -z "$pods" ] && break
+      if [ "$attempt" -eq 120 ]; then
+        echo "Timed out waiting for PvE Pods to terminate" >&2
+        exit 1
+      fi
+      sleep 5
+    done
+
+    for replica in pve1 pve2; do
+      target="$root/$replica"
+      mkdir -- "$target/.lifepve-sync-old" "$target/.lifepve-sync-new"
+      rsync -aH --exclude=session.lock -- "$root/source/worlds/" "$target/.lifepve-sync-new/worlds/"
+      cp -p -- "$target/server.properties" "$target/.lifepve-sync-new/server.properties"
+      cat "$root/properties" >"$target/.lifepve-sync-new/server.properties"
+    done
+    # Refuse to swap paths if anything started during the copy.
+    for server in $servers; do
+      test "$(kubectl get "deploy/$server" -o jsonpath='{.spec.replicas}')" = 0
+    done
+    test -z "$(kubectl get pods -l "$selector" -o name)"
+    for replica in pve1 pve2; do
+      target="$root/$replica"
+      for path in worlds server.properties; do
+        mv -T -- "$target/$path" "$target/.lifepve-sync-old/$path"
+        mv -T -- "$target/.lifepve-sync-new/$path" "$target/$path"
+      done
+    done
+    committed=yes
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: lifepve-sync
+spec:
+  schedule: "40 4 * * *"
+  timeZone: Asia/Tokyo
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          serviceAccountName: lifepve-sync
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: saba12
+          containers:
+            - name: sync
+              image: alpine:3.23
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  apk add --no-cache kubectl rsync util-linux-misc coreutils
+                  exec /bin/sh /scripts/sync.sh
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+                - name: source
+                  mountPath: /sync/source
+                  readOnly: true
+                - name: pve1
+                  mountPath: /sync/pve1
+                - name: pve2
+                  mountPath: /sync/pve2
+                - name: properties
+                  mountPath: /sync/properties
+                  readOnly: true
+          volumes:
+            - name: script
+              configMap:
+                name: lifepve-sync
+            - name: source
+              hostPath:
+                path: /srv/lifepve
+                type: Directory
+            - name: pve1
+              hostPath:
+                path: /srv/lifepve1
+                type: Directory
+            - name: pve2
+              hostPath:
+                path: /srv/lifepve2
+                type: Directory
+            - name: properties
+              hostPath:
+                path: /srv/lifepve_no_whitelist.properties
+                type: File
